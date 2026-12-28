@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-theme="dark-terminal">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Proof Console — a playable engineering portfolio: incident triage arcade and gatekeeper config puzzles with verifiable receipts."
+    />
+    <title>Proof Console</title>
+    <script>
+      // Apply the stored theme before first paint so returning users never see a flash.
+      // No stored preference: leave the dark-terminal fallback in place.
+      try {
+        var stored = localStorage.getItem('proof-console.theme');
+        if (stored === 'dark-terminal' || stored === 'light-blueprint') {
+          document.documentElement.dataset.theme = stored;
+        }
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

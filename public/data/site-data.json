@@ -1,0 +1,380 @@
+{
+  "meta": {
+    "appTitle": "Proof Console",
+    "tagline": "Playable proof of contract discipline: triage the incident, satisfy the invariants, collect the receipts.",
+    "themeDefault": "dark-terminal",
+    "triageTimerSeconds": 10,
+    "repos": [
+      {
+        "id": "sentinel-ops",
+        "name": "sentinel-ops",
+        "visibility": "public",
+        "repoUrl": "https://github.com/narasimharao-singamaneni/sentinel-ops",
+        "description": "End-to-end AIOps loop: real service faults root-caused by a local LLM against a runbook knowledge base, with dry-run execution on approval."
+      },
+      {
+        "id": "content-engine",
+        "name": "content-engine",
+        "visibility": "local",
+        "repoUrl": null,
+        "description": "Evidence-ledger content pipeline. local-engine / unreleased — no public repository."
+      }
+    ]
+  },
+  "triageScenarios": [
+    {
+      "id": "triage-404-flood",
+      "project": "sentinel-ops",
+      "eventTitle": "404 flood on a retired endpoint",
+      "payloadPreview": "GET /v1/legacy-metrics -> 404 x 1,842 in 60s\nUA: crawler-loop/0.3\nendpoint retired: 2026-11-04",
+      "correctAction": "drop",
+      "options": [
+        {
+          "id": "drop",
+          "label": "Drop / No-op"
+        },
+        {
+          "id": "fail-closed",
+          "label": "503 Fail-Closed"
+        },
+        {
+          "id": "expired",
+          "label": "200 EXPIRED"
+        },
+        {
+          "id": "manual-review",
+          "label": "Manual Review"
+        },
+        {
+          "id": "reconcile",
+          "label": "Reconcile"
+        }
+      ],
+      "explanation": "The path is retired and the traffic is a crawler loop. The contract for dead-path noise is drop/no-op with a 404 and a debug-level log line — escalating or re-serving burns error budget on a signal that no longer exists. Alert only when 404s land on live paths.",
+      "receiptId": "r-noise-floor"
+    },
+    {
+      "id": "triage-pg-sleep",
+      "project": "sentinel-ops",
+      "eventTitle": "Latency spike: pg_sleep(5) in a checkout query plan",
+      "payloadPreview": "p99 latency: 4,200ms\nplan: Seq Scan + pg_sleep(5)\nconnection pool utilization: 98%\nretries detected upstream: 3x",
+      "correctAction": "fail-closed",
+      "options": [
+        {
+          "id": "drop",
+          "label": "Drop / No-op"
+        },
+        {
+          "id": "fail-closed",
+          "label": "503 Fail-Closed"
+        },
+        {
+          "id": "expired",
+          "label": "200 EXPIRED"
+        },
+        {
+          "id": "manual-review",
+          "label": "Manual Review"
+        },
+        {
+          "id": "reconcile",
+          "label": "Reconcile"
+        }
+      ],
+      "explanation": "A dependency that sleeps for 5s will exhaust the pool. The contract is fail-closed: shed load with a 503 now, because retrying a sleeping dependency amplifies the sleep into an outage. Serve fast errors, not slow hope.",
+      "receiptId": "r-fail-closed"
+    },
+    {
+      "id": "triage-stale-pin",
+      "project": "sentinel-ops",
+      "eventTitle": "Stale model pin detected on agent-7",
+      "payloadPreview": "pin: legacy-model@2026.02 (age: 301d)\ncontract drift: response schema v2 vs pinned v1\ndownstream consumers: 3",
+      "correctAction": "manual-review",
+      "options": [
+        {
+          "id": "drop",
+          "label": "Drop / No-op"
+        },
+        {
+          "id": "fail-closed",
+          "label": "503 Fail-Closed"
+        },
+        {
+          "id": "expired",
+          "label": "200 EXPIRED"
+        },
+        {
+          "id": "manual-review",
+          "label": "Manual Review"
+        },
+        {
+          "id": "reconcile",
+          "label": "Reconcile"
+        }
+      ],
+      "explanation": "The response schema drifted under an old pin. Auto-repinning silently changes the output contract for three downstream consumers — that is a migration decision, not a config flip. The contract is manual review with the drift diff attached.",
+      "receiptId": "r-human-gate"
+    },
+    {
+      "id": "triage-expired-approval",
+      "project": "sentinel-ops",
+      "eventTitle": "Approval click arrives 3h after dry-run approval expiry",
+      "payloadPreview": "approval_id: apr_8812\nexpires_at: 3h ago\naction: dry-run execute\nsignature: valid",
+      "correctAction": "expired",
+      "options": [
+        {
+          "id": "drop",
+          "label": "Drop / No-op"
+        },
+        {
+          "id": "fail-closed",
+          "label": "503 Fail-Closed"
+        },
+        {
+          "id": "expired",
+          "label": "200 EXPIRED"
+        },
+        {
+          "id": "manual-review",
+          "label": "Manual Review"
+        },
+        {
+          "id": "reconcile",
+          "label": "Reconcile"
+        }
+      ],
+      "explanation": "A valid signature proves who approved, not when. The grant window is part of the contract: answer 200 EXPIRED with a link to request a fresh approval. Executing on a stale grant is how dry-runs become incidents.",
+      "receiptId": "r-human-gate"
+    },
+    {
+      "id": "triage-duplicate-ingest",
+      "project": "content-engine",
+      "eventTitle": "Duplicate ingest: retry storm replays one batch",
+      "payloadPreview": "batch_id: ing_5521\nreplays: 3 (identical checksum)\nfirst_seen: 09:14:02\ningest ledger: hit",
+      "correctAction": "reconcile",
+      "options": [
+        {
+          "id": "drop",
+          "label": "Drop / No-op"
+        },
+        {
+          "id": "fail-closed",
+          "label": "503 Fail-Closed"
+        },
+        {
+          "id": "expired",
+          "label": "200 EXPIRED"
+        },
+        {
+          "id": "manual-review",
+          "label": "Manual Review"
+        },
+        {
+          "id": "reconcile",
+          "label": "Reconcile"
+        }
+      ],
+      "explanation": "The idempotency key says replay, not new data. The contract is reconcile: match the batch against the dedup ledger, ack the retries, and never double-count. Silent drops hide the storm; fail-closed punishes correct clients.",
+      "receiptId": "r-local-ledger"
+    }
+  ],
+  "gatekeeperPuzzles": [
+    {
+      "id": "gatekeeper-boot",
+      "project": "sentinel-ops",
+      "title": "Boot invariant ladder",
+      "knobs": [
+        {
+          "id": "CONFIDENCE_AUTO_THRESHOLD",
+          "label": "CONFIDENCE_AUTO_THRESHOLD",
+          "description": "Minimum confidence before the system may auto-approve an action without a human.",
+          "min": 0,
+          "max": 1,
+          "step": 0.05,
+          "default": 0.4,
+          "unit": "score"
+        },
+        {
+          "id": "TOOL_TIMEOUT_SECONDS",
+          "label": "TOOL_TIMEOUT_SECONDS",
+          "description": "How long an inner tool call may run before it is killed.",
+          "min": 1,
+          "max": 120,
+          "step": 1,
+          "default": 90,
+          "unit": "s"
+        },
+        {
+          "id": "HTTP_CLIENT_TIMEOUT_SECONDS",
+          "label": "HTTP_CLIENT_TIMEOUT_SECONDS",
+          "description": "How long the outer HTTP client waits before abandoning a request.",
+          "min": 1,
+          "max": 300,
+          "step": 1,
+          "default": 30,
+          "unit": "s"
+        }
+      ],
+      "invariants": [
+        {
+          "id": "inv-ladder",
+          "label": "Inner timeouts fire before outer timeouts",
+          "description": "The tool timeout must be at or below the HTTP client timeout, otherwise the outer layer hangs while inner work still runs.",
+          "checks": [
+            {
+              "knob": "TOOL_TIMEOUT_SECONDS",
+              "op": "<=",
+              "value": "HTTP_CLIENT_TIMEOUT_SECONDS"
+            }
+          ]
+        },
+        {
+          "id": "inv-blast-radius",
+          "label": "Tool timeouts are bounded",
+          "description": "No single tool call may hold a worker for more than 45s — bounded blast radius on every fault.",
+          "checks": [
+            {
+              "knob": "TOOL_TIMEOUT_SECONDS",
+              "op": "<=",
+              "value": 45
+            }
+          ]
+        },
+        {
+          "id": "inv-confidence-floor",
+          "label": "Auto-approval floor holds",
+          "description": "The system must never auto-approve below 0.70 confidence. Below the floor, humans decide.",
+          "checks": [
+            {
+              "knob": "CONFIDENCE_AUTO_THRESHOLD",
+              "op": ">=",
+              "value": 0.7
+            }
+          ]
+        }
+      ],
+      "explanation": "Boot fails closed when the invariant ladder is broken: an inner timeout longer than the outer one produces zombie work, and a confidence floor below 0.70 automates decisions humans own. Get all three green and the system boots.",
+      "receiptId": "r-boot-invariants"
+    },
+    {
+      "id": "gatekeeper-ingest",
+      "project": "content-engine",
+      "title": "Dedup ledger ingest gate",
+      "knobs": [
+        {
+          "id": "DEDUP_WINDOW_HOURS",
+          "label": "DEDUP_WINDOW_HOURS",
+          "description": "How far back the idempotency ledger remembers batch ids.",
+          "min": 1,
+          "max": 168,
+          "step": 1,
+          "default": 6,
+          "unit": "h"
+        },
+        {
+          "id": "QUEUE_MAX_AGE_SECONDS",
+          "label": "QUEUE_MAX_AGE_SECONDS",
+          "description": "Maximum age of a message before it is dead-lettered instead of processed.",
+          "min": 60,
+          "max": 7200,
+          "step": 60,
+          "default": 3600,
+          "unit": "s"
+        },
+        {
+          "id": "RETENTION_DAYS",
+          "label": "RETENTION_DAYS",
+          "description": "How long reconciled ledger entries are kept for audit.",
+          "min": 1,
+          "max": 365,
+          "step": 1,
+          "default": 14,
+          "unit": "d"
+        }
+      ],
+      "invariants": [
+        {
+          "id": "inv-replay-coverage",
+          "label": "Dedup window covers a retry-storm day",
+          "description": "Replay storms span days, not hours. The ledger must remember at least 24h of batch ids.",
+          "checks": [
+            {
+              "knob": "DEDUP_WINDOW_HOURS",
+              "op": ">=",
+              "value": 24
+            }
+          ]
+        },
+        {
+          "id": "inv-queue-age",
+          "label": "Queue age stays inside the dedup window",
+          "description": "A message older than 15 minutes would be processed after the retry that caused it — dead-letter it instead at 900s.",
+          "checks": [
+            {
+              "knob": "QUEUE_MAX_AGE_SECONDS",
+              "op": "<=",
+              "value": 900
+            }
+          ]
+        },
+        {
+          "id": "inv-retention",
+          "label": "Retention outlives the audit horizon",
+          "description": "Reconciled entries must be auditable for at least a week.",
+          "checks": [
+            {
+              "knob": "RETENTION_DAYS",
+              "op": ">=",
+              "value": 7
+            }
+          ]
+        }
+      ],
+      "explanation": "The ingest gate fails closed when replays can escape the dedup window: short windows double-count, stale queue messages process after their retries, and short retention destroys the audit trail. All green opens the gate.",
+      "receiptId": "r-local-ledger"
+    }
+  ],
+  "receipts": [
+    {
+      "id": "r-fail-closed",
+      "project": "sentinel-ops",
+      "claim": "The system fails closed instead of cascading.",
+      "outcome": "pg_sleep(5) timeout was shed with 503s at the edge; pool stayed healthy and zero downstream services cascaded.",
+      "sourceLabel": "sentinel-ops: incident runbook + fault-injection loop",
+      "repoUrl": "https://github.com/narasimharao-singamaneni/sentinel-ops"
+    },
+    {
+      "id": "r-noise-floor",
+      "project": "sentinel-ops",
+      "claim": "Dead-path noise is dropped, not chased.",
+      "outcome": "A 1,842-request 404 flood on a retired endpoint was dropped at the edge with a debug log line; pages fired zero times.",
+      "sourceLabel": "sentinel-ops: edge policy tests",
+      "repoUrl": "https://github.com/narasimharao-singamaneni/sentinel-ops"
+    },
+    {
+      "id": "r-human-gate",
+      "project": "sentinel-ops",
+      "claim": "Dangerous actions stop at the human gate.",
+      "outcome": "An expired approval returned 200 EXPIRED instead of executing, and a stale model pin was routed to manual review with the schema drift diff attached.",
+      "sourceLabel": "sentinel-ops: approval expiry + pin drift policy",
+      "repoUrl": "https://github.com/narasimharao-singamaneni/sentinel-ops"
+    },
+    {
+      "id": "r-boot-invariants",
+      "project": "sentinel-ops",
+      "claim": "Boot refuses to start on a broken invariant ladder.",
+      "outcome": "Config puzzle proves the timeout ladder and confidence floor: with invariants green the service boots, with any invariant red it fails closed at startup.",
+      "sourceLabel": "sentinel-ops: boot-time invariant checks",
+      "repoUrl": "https://github.com/narasimharao-singamaneni/sentinel-ops"
+    },
+    {
+      "id": "r-local-ledger",
+      "project": "content-engine",
+      "claim": "Every published claim traces to a verified fact in the ledger.",
+      "outcome": "Retry-storm duplicate ingest reconciled against the dedup ledger with zero double-counts; unpublished output stays gated behind the evidence ledger.",
+      "sourceLabel": "content-engine: fact-ledger pipeline (local-engine / unreleased)",
+      "repoUrl": null,
+      "visualPath": "content-engine/docs/evidence-ledger.png"
+    }
+  ]
+}

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ThemeId } from '../types';
 
+export type ThemeId = 'dark-terminal' | 'light-blueprint';
+
+// Deliberate legacy key: the `proof-console.` prefix predates the sentinel-ops
+// rebrand and is kept so stored preferences survive it (theme-system spec:
+// "Persistence key is stable legacy"). Do NOT rename — renaming silently
+// resets every returning visitor's stored theme, with no recovery path.
 const STORAGE_KEY = 'proof-console.theme';
 
 const THEME_IDS: ThemeId[] = ['dark-terminal', 'light-blueprint'];
@@ -21,16 +26,16 @@ function readStoredTheme(): ThemeId | null {
 }
 
 /**
- * Theme resolution: stored user preference > data-supplied default > built-in
- * fallback. State holds only the user's explicit choice, so a late-arriving
- * default (site data loads asynchronously) flows through automatically.
- * localStorage is written only on explicit toggle, keeping "no stored
- * preference" meaningful for visitors who never chose.
+ * Theme resolution: stored user preference > static default > built-in
+ * fallback. The site is static, so the default comes from content constants
+ * (src/content.ts) rather than loaded data. State holds only the user's
+ * explicit choice, so localStorage is written only on explicit toggle,
+ * keeping "no stored preference" meaningful for visitors who never chose.
  */
-export function useTheme(dataDefault: ThemeId | null) {
+export function useTheme(defaultTheme: ThemeId | null) {
   const [userTheme, setUserTheme] = useState<ThemeId | null>(readStoredTheme);
 
-  const theme: ThemeId = userTheme ?? (isThemeId(dataDefault) ? dataDefault : FALLBACK_THEME);
+  const theme: ThemeId = userTheme ?? (isThemeId(defaultTheme) ? defaultTheme : FALLBACK_THEME);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;

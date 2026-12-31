@@ -2,10 +2,12 @@
 /**
  * check-public-safe.mjs — fail-closed pre-publication scanner.
  *
- * Scans src/, public/, index.html, and vite.config.ts for anything that
- * must never ship on a public GitHub Pages site: local filesystem paths,
- * private IP ranges, private keys, credential-shaped tokens, and
- * dead/placeholder repository URLs. A missing target is a scanner failure.
+ * Scans src/, public/, index.html, vite.config.ts, README.md, and
+ * ARCHITECTURE.md for anything that must never ship on a public GitHub
+ * Pages site: local filesystem paths, private IP ranges, private keys,
+ * credential-shaped tokens, dead/placeholder repository URLs, and
+ * references to unreleased local projects. A missing target is a
+ * scanner failure.
  *
  * Exits 0 when clean, 1 on any finding. Used by CI and available locally
  * via `npm run check`.
@@ -16,7 +18,7 @@ import { join, relative } from 'node:path';
 import process from 'node:process';
 
 // Directories are walked; files are scanned directly.
-const SCAN_TARGETS = ['src', 'public', 'index.html', 'vite.config.ts'];
+const SCAN_TARGETS = ['src', 'public', 'index.html', 'vite.config.ts', 'README.md', 'ARCHITECTURE.md'];
 const ROOT = new URL('..', import.meta.url).pathname;
 
 const TEXT_EXTENSIONS = new Set([
@@ -68,6 +70,11 @@ const RULES = [
     description: 'Dead/placeholder repository URL (example.com, your-org, etc.)',
     pattern:
       /github\.com\/(example|your[-_]?(org|user|repo|name)|placeholder)|https?:\/\/(www\.)?example\.(com|org|net)\b/i,
+  },
+  {
+    id: 'unreleased-project-blocklist',
+    description: 'Unreleased/local project reference (must never ship publicly)',
+    pattern: /\b(content-engine|local-engine)\b/i,
   },
 ];
 

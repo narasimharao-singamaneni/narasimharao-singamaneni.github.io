@@ -1,29 +1,23 @@
-# Proof Console
+# Narasimharao Singamaneni
 
-A playable engineering portfolio. Instead of a resume, you get two game modes
-and a drawer of receipts — proof cards that trace every claim to real work.
+A minimal landing page for [sentinel-ops](https://github.com/narasimharao-singamaneni/sentinel-ops)
+— a self-hosted AI operations platform. One screen: a short intro, one link to
+the source, and quiet profile links. No demos, no tracking, no backend.
 
-- **Incident Triage Arcade** — classify incident events into the correct
-  contract response (`drop`, `fail-closed`, `expired`, `manual-review`,
-  `reconcile`) before a 10-second wall-clock timer expires. Faster answers
-  score higher; streaks track consecutive correct calls.
-- **Gatekeeper Config Puzzle** — tune slider knobs until every invariant goes
-  green (`BOOT CHECK: PASS`). No submit button — the gate opens the moment the
-  last invariant holds.
-- **Receipts** — each scenario or solved puzzle unlocks a receipt. The drawer
-  shows all five: earned ones link to their evidence, locked ones tell you
-  exactly which activity unlocks them.
+- **Hero** — who the owner is and what they build, in plain language.
+- **One call to action** — "Read the source ↗" to the public sentinel-ops
+  repository (MIT licensed).
+- **Footer** — expectation line (static · no backend · no tracking) plus
+  GitHub / LinkedIn / Medium links.
 
-Everything is content: all scenarios, puzzles, and receipts live in
-[`public/data/site-data.json`](public/data/site-data.json), validated at load
-time. The app fails closed — if the data is invalid, you see the error instead
-of a broken game.
+All copy is static: content constants in
+[`src/content.ts`](src/content.ts), owner-signed. There is no data pipeline
+and nothing that can fail closed — the page is one static bundle.
 
 ## Stack
 
 Vite 8 · React 19 · TypeScript · oxlint. No backend, no router, no state
-library — one static bundle plus one JSON file. Full details in
-[ARCHITECTURE.md](ARCHITECTURE.md).
+library, no data files. Full details in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Local development
 

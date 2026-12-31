@@ -1,4 +1,4 @@
-import type { ThemeId } from '../types';
+import type { ThemeId } from '../hooks/useTheme';
 
 interface ThemeToggleProps {
   theme: ThemeId;
@@ -10,7 +10,7 @@ export function ThemeToggle({ theme, onToggle }: ThemeToggleProps) {
   return (
     <button
       type="button"
-      className="btn btn-theme"
+      className="btn"
       onClick={onToggle}
       aria-label={`Switch theme (currently ${theme})`}
       title={`Switch to ${isDark ? 'light-blueprint' : 'dark-terminal'}`}
